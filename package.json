@@ -1,0 +1,45 @@
+{
+  "name": "@sun-panel/sun-panel-mcp",
+  "version": "1.0.0",
+  "description": "MCP server for Sun-Panel OpenAPI V2 — manage item cards, groups, galleries and backups via AI clients",
+  "type": "module",
+  "main": "dist/index.js",
+  "bin": {
+    "sunpanel-mcp": "dist/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/index.js",
+    "dev": "node --experimental-strip-types src/index.ts",
+    "test": "npm run build && node --test test/*.test.mjs",
+    "prepare": "npm run build",
+    "prepublishOnly": "npm run build && npm test"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "sun-panel",
+    "mcp",
+    "model-context-protocol",
+    "openapi"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Sun-Panel/sun-panel-mcp.git"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.0"
+  }
+}
