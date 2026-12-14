@@ -11,11 +11,13 @@
 
 **第一次使用请先看 [QUICKSTART.md](./QUICKSTART.md)**，里面有完整的接入步骤和可直接复制给 AI 客户端的调用话术。
 
-当前包尚未发布到 npm，需先本地构建再用 `node dist/index.js` 接入；发布后才可使用：
+已发布到 npm，可直接运行（无需安装、无需本地构建）：
 
 ```bash
 npx -y @sun-panel/sun-panel-mcp --help
 ```
+
+首次运行 npx 会从 npm 下载包并缓存到 `~/.npm/_npx`，之后启动不再重复下载。
 
 ## 获取 token
 
@@ -42,8 +44,8 @@ npx -y @sun-panel/sun-panel-mcp --help
   "mcpServers": {
     "sunpanel": {
       "type": "stdio",
-      "command": "node",
-      "args": ["/绝对路径/sun-panel-mcp/dist/index.js"],
+      "command": "npx",
+      "args": ["-y", "@sun-panel/sun-panel-mcp"],
       "env": {
         "SUNPANEL_BASE_URL": "https://panel.example.com",
         "SUNPANEL_OPENAPI_TOKEN": "在这里填 token"
@@ -53,7 +55,7 @@ npx -y @sun-panel/sun-panel-mcp --help
 }
 ```
 
-发布到 npm 后，把 `command` / `args` 换成 `npx` / `["-y", "@sun-panel/sun-panel-mcp"]` 即可。
+如需调试本地构建版本，把 `command` / `args` 改为 `node` / `["/绝对路径/sun-panel-mcp/dist/index.js"]` 即可。
 
 配置写入不等于连接成功。可用 `sunpanel_v2_get_version` 做连接测试：返回 `version` 即表示连通；配置错误会在启动时给出明确提示（不会打印 token）。
 

@@ -4,9 +4,8 @@
 
 ## 当前状态（重要）
 
-- 代码已写完，`npm test` 18/18 通过，双 Git 远端已配置。
-- **尚未发布到 npm**（`npm view @sun-panel/sun-panel-mcp` 返回 404），所以现在只能用本地构建目录接入。
-- `npx -y @sun-panel/sun-panel-mcp` 要等发布后才能用；也可以不改包名直接走「仓库直装」方案（见下）。
+- 代码已写完，`npm test` 29/29 通过，双 Git 远端（GitHub + Gitee）已推送。
+- **已发布到 npm**：`@sun-panel/sun-panel-mcp@1.0.0`，推荐用 `npx -y @sun-panel/sun-panel-mcp` 接入。
 - 服务只支持 **stdio**：由 AI 客户端（WorkBuddy / Claude Desktop / Cursor 等）启动并通过标准输入输出通信，**不是**你自己用浏览器或 curl 访问的 HTTP 服务。
 
 ## 三种分发方式怎么选
@@ -20,30 +19,24 @@
 说明几点常见误解：
 
 - **MCP 客户端不会自动下载仓库**。它只执行配置里的 `command` + `args`。想让它「自动拉仓库」，必须把命令写成 `npx github:...` 这种形式，这是 npx 拉取，不是 AI 主动 clone。
-- **npm 上传的是压缩包**：`npm publish` 会把包打成 `.tgz`（gzip 压缩）。本项目实测 **14.8 kB 压缩包 / 49.1 kB 解压后**，只含 `dist/`、`README.md`、`LICENSE`，不含 `node_modules`、源码和测试。
-- **速度**：当前 npm 源是 `https://registry.npmmirror.com`（国内镜像），这个体量基本是秒下；npx 还会缓存到 `~/.npm/_npx`，之后启动不再下载。首次需要额外拉依赖（约几 MB）。
+- **npm 上传的是压缩包**：`npm publish` 会把包打成 `.tgz`（gzip 压缩）。本项目实测 **19.7 kB 压缩包 / 65.3 kB 解压后**，只含 `dist/`、`README.md`、`LICENSE`、`package.json`，不含 `node_modules`、源码和测试。
+- **速度**：这个体量基本是秒下；npx 还会缓存到 `~/.npm/_npx`，之后启动不再下载。首次需要额外拉依赖（约几 MB）。
 - **仓库直装已可用**：`package.json` 里加了 `prepare` 脚本，从 git 安装时会自动编译 TypeScript，所以 `dist/` 虽然不入库也没关系。
-
-如果 `@sun-panel` 这个 scope 你没有发布权限，要么在 npm 上创建同名 organization，要么把包名改成你有权限的 scope（如 `@hslr/sun-panel-mcp`）再发布。
 
 ## 第 1 步：准备两样东西
 
 1. **Sun-Panel 根地址**：例如 `https://panel.example.com` 或 `http://192.168.3.101:3002`。
 2. **OpenAPI V2 token**：在 Sun-Panel 的「设置 → OpenAPI」中查看或刷新。注意 V2 只接受 `Authorization: Bearer <token>`，旧版 V1 token 不通用。
 
-## 第 2 步：本地构建
+## 第 2 步：确认 npx 可用（可选）
+
+包已发布到 npm，可先验证能否拉到：
 
 ```bash
-cd /Users/sunjingliang/my_code/sun-panel_group/sun-panel-mcp
-npm install
-npm run build
+npx -y @sun-panel/sun-panel-mcp --help
 ```
 
-构建产物在 `dist/index.js`。验证一下：
-
-```bash
-node dist/index.js --help
-```
+能看到工具列表和帮助信息就说明 npx 通道正常。若刚发布后短时间内报 404，是 npm registry 复制延迟，稍等几分钟再试。
 
 ## 第 3 步：写进 MCP 客户端配置
 
@@ -54,10 +47,8 @@ WorkBuddy 的用户级配置在 `~/.workbuddy/mcp.json`。**把 `sunpanel` 这�
   "mcpServers": {
     "sunpanel": {
       "type": "stdio",
-      "command": "node",
-      "args": [
-        "/Users/sunjingliang/my_code/sun-panel_group/sun-panel-mcp/dist/index.js"
-      ],
+      "command": "npx",
+      "args": ["-y", "@sun-panel/sun-panel-mcp"],
       "env": {
         "SUNPANEL_BASE_URL": "https://panel.example.com",
         "SUNPANEL_OPENAPI_TOKEN": "<在这里填 V2 token>"
@@ -69,12 +60,7 @@ WorkBuddy 的用户级配置在 `~/.workbuddy/mcp.json`。**把 `sunpanel` 这�
 
 如果你用的是旧版客户端（规格文档里提到的路径），配置写在 `~/.codebuddy/mcp.json`。
 
-发布到 npm 之后，把 `command` / `args` 换成下面这样即可：
-
-```json
-"command": "npx",
-"args": ["-y", "@sun-panel/sun-panel-mcp"]
-```
+如需调试本地构建，把 `command` / `args` 改为 `node` / `["/绝对路径/sun-panel-mcp/dist/index.js"]`。
 
 可选环境变量：需要公共图库上传或备份导出时，加 `"SUNPANEL_ENABLE_ADMIN_TOOLS": "true"`（默认关闭）。
 
@@ -137,6 +123,6 @@ cardSize 填 2x2、openMethod 填 currentTab，创建后把返回的卡片 id �
 - **401 / token 无效**：确认 token 有效（实测 Sun-Panel 的 V1/V2 token 通用）；确认 `SUNPANEL_BASE_URL` 不带 `/openapi/v2` 后缀，只填根地址。
 - **429 限流**：服务会在错误里给出 `hint`，写明还需等待多久，并提示前往 https://pro.sun-panel.top 开通 PRO。
 - **403 PRO_LICENSE_REQUIRED**：公共图库上传 / 备份导出需要 PRO 且需开启管理员工具；非 PRO 实例添加第 5 个搜索引擎也会触发。
-- **`npx` 报 404**：包还没发布，先用本地 `dist/index.js` 的方式接入。
+- **`npx` 报 404**：若刚发布后短时间内出现，是 npm registry 复制延迟，等几分钟再试；持续 404 则检查包名拼写 `@sun-panel/sun-panel-mcp`，或改用本地 `dist/index.js` 方式接入。
 - **上传失败**：`filePath` 不能是 URL；扩展名需在白名单内；默认上限 20 MB。
 - **想要的功能没有对应工具**：AI 会按 MCP instructions 自动调用 `sunpanel_v2_check_updates` 检查新版本；你也可以直接说「检查一下 MCP 有没有新版本」。
