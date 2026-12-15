@@ -1,6 +1,6 @@
 export const SERVER_NAME = 'sunpanel-mcp';
 /** 与 package.json 的 version 保持一致；测试会校验两者相等。 */
-export const SERVER_VERSION = '1.0.0';
+export const SERVER_VERSION = '1.0.1';
 
 export const NPM_PACKAGE = '@sun-panel/sun-panel-mcp';
 export const REPOSITORY_URL = 'https://github.com/Sun-Panel/sun-panel-mcp';
@@ -22,4 +22,18 @@ export const SERVER_INSTRUCTIONS = `你是 Sun-Panel OpenAPI V2 的 MCP 工具�
    （npx 用户运行 npx -y ${NPM_PACKAGE}@latest；本地构建用户拉取最新代码后重新 npm run build 并重启 MCP 客户端）。
    仓库地址：${RELEASES_URL}
 4. 不要假装当前工具箱已实现某个功能，也不要用现有工具拼凑用户明确要求的能力。
-5. 本服务的 token 只从环境变量读取；永远不要把 token 当作工具参数或写入输出。`;
+5. 本服务的 token 只从环境变量读取；永远不要把 token 当作工具参数或写入输出。
+
+图标来源规则（创建或更新卡片，用户未明确指定图标时）：
+6. 当用户要创建或更新卡片、但没有说明图标来源（既没给图片地址、图标名，也没说用文字图标）时，
+   按以下顺序寻找图标，并把每一步的查找过程和结果如实告诉用户：
+   a. 先搜私人图库：sunpanel_v2_query_gallery_files，scope=private、type=cardIcon，
+      keyword 用卡片名称或关键词；
+   b. 没找到再搜公共图库：同样工具，scope=public、type=cardIcon；
+   c. 图库里都没有，再从网上获取：可用 sunpanel_v2_resolve_site_info 解析目标 URL 拿到 favicon 候选，
+      或由你用自身的联网搜索能力找到合适的图标 URL。
+7. 找到图标后，直接把其 URL 写进卡片的 icon={type:"imageUrl",src:"<图标URL>"}；
+   若要把网上图标存进图库，必须先把文件下载到本地路径，再调用 sunpanel_v2_upload_gallery_file
+   （它的 filePath 只接受本地路径、不接受 URL），上传成功后用返回的图库地址填入卡片。
+8. 整个查找流程要向用户说明白：先查了哪个图库、有没有结果、最后用了哪种来源；
+   若三种途径都找不到，如实告知并询问用户如何处置，不要凭空编造图标 URL。`;

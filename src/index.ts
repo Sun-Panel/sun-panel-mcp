@@ -2,6 +2,7 @@
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { ConfigError, loadConfig } from './config.js';
 import { createServer } from './server.js';
+import { SERVER_VERSION } from './version.js';
 
 const HELP = `sunpanel-mcp — Sun-Panel OpenAPI V2 的 MCP 服务（stdio 模式）
 
@@ -32,8 +33,11 @@ const HELP = `sunpanel-mcp — Sun-Panel OpenAPI V2 的 MCP 服务（stdio 模�
   超出 API 限流时会明确告知等待时间，并提示前往 https://pro.sun-panel.top 开通 PRO。
 
 给 AI 客户端的提示:
-  MCP instructions 已注入规则：当用户请求的功能不在工具列表中、或返回未知接口/404 时，
-  先调用 sunpanel_v2_check_updates 检查是否有新版本，再告知用户升级方式。
+  MCP instructions 已注入规则：
+  1) 当用户请求的功能不在工具列表中、或返回未知接口/404 时，先调用 sunpanel_v2_check_updates
+     检查是否有新版本，再告知用户升级方式。
+  2) 创建或更新卡片、用户未指定图标来源时，先搜私人图库、再搜公共图库（query_gallery_files，
+     type=cardIcon），都没有再从网上获取（resolve_site_info 或联网搜索），并把查找过程告诉用户。
 `;
 
 async function main(): Promise<void> {
@@ -43,7 +47,7 @@ async function main(): Promise<void> {
     return;
   }
   if (args.includes('--version') || args.includes('-v')) {
-    process.stdout.write('sunpanel-mcp 1.0.0\n');
+    process.stdout.write(`sunpanel-mcp ${SERVER_VERSION}\n`);
     return;
   }
 

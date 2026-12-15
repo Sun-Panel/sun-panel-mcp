@@ -97,6 +97,23 @@ sunpanel_v2_get_version
 cardSize 填 2x2、openMethod 填 currentTab，创建后把返回的卡片 id 告诉我，方便我清理。不要传 id 字段。
 ```
 
+## 图标来源规则（未指定图标时）
+
+创建或更新卡片时，如果你没有说明图标从哪来，AI 会按下面的顺序找图标，并**把每一步的查找过程和结果告诉你**：
+
+1. 先搜**私人图库**（`query_gallery_files`，`scope=private`、`type=cardIcon`，关键词用卡片名）；
+2. 没有再搜**公共图库**（`scope=public`、`type=cardIcon`）；
+3. 图库都没有，再从**网上获取**（`resolve_site_info` 拿站点 favicon，或 AI 联网搜索图标 URL）。
+
+找到的图标 URL 会写进卡片的 `icon` 字段。想把网上图标存进图库的话，需要先下载到本地、再用 `upload_gallery_file` 上传（它不接受 URL）。三条路都找不到时，AI 会如实告诉你并询问怎么办，不会编造一个图标地址。
+
+想验证这条规则，可以直接对 AI 说：
+
+```
+用 sunpanel_v2_create_card 建一张卡片：标题「GitHub」、url 填 https://github.com，
+不要指定图标，按你的图标来源规则自己找，并把每一步的查找过程告诉我。
+```
+
 ## 常用调用示例
 
 | 想做什么 | 工具 | 关键参数 |

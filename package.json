@@ -1,6 +1,6 @@
 {
   "name": "@sun-panel/sun-panel-mcp",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "MCP server for Sun-Panel OpenAPI V2 — manage item cards, groups, galleries and backups via AI clients",
   "type": "module",
   "main": "dist/index.js",

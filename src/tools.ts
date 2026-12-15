@@ -129,7 +129,7 @@ export async function registerTools({ server, client, config }: ToolDeps): Promi
 
   server.registerTool('sunpanel_v2_create_card', {
     title: '创建卡片',
-    description: '创建图标卡片，url 必填，禁止传 id。cardSize 取 1x1/1x2/2x2，openMethod 取 currentTab/newTab/modal，icon.type 取 text/imageUrl/onlineIcon。非 PRO 每 30 分钟限 50 次。',
+    description: '创建图标卡片，url 必填，禁止传 id。cardSize 取 1x1/1x2/2x2，openMethod 取 currentTab/newTab/modal，icon.type 取 text/imageUrl/onlineIcon。用户未指定图标来源时，先用 query_gallery_files 搜私人图库、再搜公共图库（type=cardIcon），都没有再从网上获取，并把查找过程告诉用户。非 PRO 每 30 分钟限 50 次。',
     inputSchema: createCardInput,
     annotations: WRITE,
   }, async (args) => {
@@ -145,7 +145,7 @@ export async function registerTools({ server, client, config }: ToolDeps): Promi
 
   server.registerTool('sunpanel_v2_update_card', {
     title: '更新卡片',
-    description: '更新卡片，使用 id 或 onlyName 定位（二者必须且只能提供其一），onlyName 仅用于定位不可修改。非 PRO 每 30 分钟限 50 次。',
+    description: '更新卡片，使用 id 或 onlyName 定位（二者必须且只能提供其一），onlyName 仅用于定位不可修改。若更新图标且用户未指定来源，先搜私人图库、再搜公共图库（query_gallery_files，type=cardIcon），都没有再从网上获取，并说明查找过程。非 PRO 每 30 分钟限 50 次。',
     inputSchema: updateCardInput,
     annotations: WRITE,
   }, async (args) => {
@@ -279,7 +279,7 @@ export async function registerTools({ server, client, config }: ToolDeps): Promi
 
   server.registerTool('sunpanel_v2_query_gallery_files', {
     title: '查询图库文件',
-    description: '按文件名关键字分页查询图库。scope=private 为当前账号私人图库，public 为实例公共图库；type 取 all/wallpaper/cardIcon。只读。',
+    description: '按文件名关键字分页查询图库。scope=private 为当前账号私人图库，public 为实例公共图库；type 取 all/wallpaper/cardIcon。查找卡片图标时先查 private、再查 public，type 用 cardIcon。只读。',
     inputSchema: queryGalleryFilesSchema,
     annotations: READ_ONLY,
   }, async (args) => {

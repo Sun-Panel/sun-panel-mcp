@@ -92,11 +92,23 @@ npx -y @sun-panel/sun-panel-mcp --help
 MCP 服务端**无法监听用户对话**，所以「用户提到当前未实现的功能 → 检查新版本」这条规则由 AI 客户端执行。本服务在 `initialize` 阶段通过标准 `instructions` 字段把规则注入客户端上下文：
 
 - 当用户请求的功能不在工具列表中、或返回未知接口 / `404 NOT_FOUND` 时，AI 会先调用 `sunpanel_v2_check_updates`；
-- 该工具同时查 GitHub Releases 和 npm registry，取两者中的最高版本，与当前版本（`1.0.0`）比较；
+- 该工具同时查 GitHub Releases 和 npm registry，取两者中的最高版本，与当前版本（`1.0.1`）比较；
 - 结果包含 `currentVersion`、`latestVersion`、`updateAvailable`、`sources`、`hint`、`upgradeUrl` 等字段，网络失败时优雅降级并给出手动检查地址；
 - `hint` 会给出明确的升级命令（`npx -y @sun-panel/sun-panel-mcp@latest`）和发布说明地址。
 
 规则也写在工具描述和 `--help` 里，兼容不读取 `instructions` 的客户端。
+
+### 图标来源优先级（MCP instructions）
+
+同样是注入给 AI 客户端的行为规则：**创建或更新卡片、用户未明确指定图标来源时**，按以下顺序找图标，并把查找过程如实告诉用户：
+
+1. 先搜私人图库：`query_gallery_files`，`scope=private`、`type=cardIcon`、`keyword` 用卡片名称或关键词；
+2. 没找到再搜公共图库：同一工具，`scope=public`、`type=cardIcon`；
+3. 图库都没有再从网上获取：用 `resolve_site_info` 解析目标 URL 拿 favicon 候选，或由 AI 用自身联网搜索找到图标 URL。
+
+找到后把 URL 写进 `icon={type:"imageUrl",src:"..."}`。若要把网上图标存进图库，需先下载到本地路径再调用 `upload_gallery_file`（它的 `filePath` 只接受本地路径、不接受 URL）。三种途径都找不到时，AI 会如实告知并询问用户，不会编造图标 URL。
+
+这条规则同样写在 `create_card` / `update_card` / `query_gallery_files` 的工具描述和 `--help` 里。它只是行为约定，不改变工具能力——MCP 本身不会自动下载图片，联网搜索由 AI 客户端完成。
 
 ### 工具输出格式
 
