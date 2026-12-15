@@ -184,6 +184,25 @@ test('MCP instructions 包含“建卡与写入”四条规则', async () => {
   }
 });
 
+test('MCP instructions 包含“回复语言跟随用户提问”规则', async () => {
+  const { connectClient } = await import('./helpers.mjs');
+  const c = await connectClient({ baseUrl: 'http://127.0.0.1:1' });
+  try {
+    const instructions = c.client.getInstructions();
+    assert.ok(instructions, 'instructions 不应为空');
+    assert.match(instructions, /回复语言规则/);
+    assert.match(instructions, /始终使用用户提问所用的语言回复用户/);
+    assert.match(instructions, /中文提问用中文/);
+    assert.match(instructions, /按用户语言翻译表述/);
+    assert.match(instructions, /准确保留等待时长/);
+    assert.match(instructions, /pro\.sun-panel\.top/);
+    assert.match(instructions, /不要改写数值/);
+    assert.match(instructions, /不要遗漏链接/);
+  } finally {
+    await c.close();
+  }
+});
+
 test('建卡相关工具描述包含按需查重 / 先解析 / 不重试 / 优先批量指引', async () => {
   const { connectClient } = await import('./helpers.mjs');
   const c = await connectClient({ baseUrl: 'http://127.0.0.1:1' });

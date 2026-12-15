@@ -44,6 +44,8 @@ const HELP = `sunpanel-mcp — Sun-Panel OpenAPI V2 的 MCP 服务（stdio 模�
   5) 写操作失败/超时/429 时不要盲目重试：先读 hint 按提示等待，用只读工具查状态，确认未成功再重试且最多一次。
      429 要明确告知等待时长或提示 https://pro.sun-panel.top。
   6) 一次改多张卡片优先用 batch_update_cards，不要循环调用 update_card。
+  7) 用用户提问的语言回复；工具 hint/429/403 提示是中文写的，转述时按用户语言翻译，
+     准确保留等待时长、充值链接 https://pro.sun-panel.top、字段名与数值，不改写数值、不漏链接。
 `;
 
 async function main(): Promise<void> {
