@@ -129,7 +129,7 @@ export async function registerTools({ server, client, config }: ToolDeps): Promi
 
   server.registerTool('sunpanel_v2_create_card', {
     title: '创建卡片',
-    description: '创建图标卡片，url 必填，禁止传 id。cardSize 取 1x1/1x2/2x2，openMethod 取 currentTab/newTab/modal，icon.type 取 text/imageUrl/onlineIcon。用户未指定图标来源时，先用 query_gallery_files 搜私人图库、再搜公共图库（type=cardIcon），都没有再从网上获取，并把查找过程告诉用户。非 PRO 每 30 分钟限 50 次。',
+    description: '创建图标卡片，url 必填，禁止传 id。cardSize 取 1x1/1x2/2x2，openMethod 取 currentTab/newTab/modal，icon.type 取 text/imageUrl/onlineIcon。用户未指定图标来源时，先用 query_gallery_files 搜私人图库、再搜公共图库（type=cardIcon），都没有再从网上获取，并把查找过程告诉用户。onlyName 非必填：用户没要求就留空、不要编造；用户明确要求填某个 onlyName 时，先用 get_card 查重、确认不存在再建。给了网址却没给标题/描述时，先用 resolve_site_info 解析填充。写操作失败或 429 时不要盲目重试（先查状态再决定）。非 PRO 每 30 分钟限 50 次。',
     inputSchema: createCardInput,
     annotations: WRITE,
   }, async (args) => {
@@ -145,7 +145,7 @@ export async function registerTools({ server, client, config }: ToolDeps): Promi
 
   server.registerTool('sunpanel_v2_update_card', {
     title: '更新卡片',
-    description: '更新卡片，使用 id 或 onlyName 定位（二者必须且只能提供其一），onlyName 仅用于定位不可修改。若更新图标且用户未指定来源，先搜私人图库、再搜公共图库（query_gallery_files，type=cardIcon），都没有再从网上获取，并说明查找过程。非 PRO 每 30 分钟限 50 次。',
+    description: '更新卡片，使用 id 或 onlyName 定位（二者必须且只能提供其一），onlyName 仅用于定位不可修改。若更新图标且用户未指定来源，先搜私人图库、再搜公共图库（query_gallery_files，type=cardIcon），都没有再从网上获取，并说明查找过程。写操作失败或 429 时不要盲目重试，先查状态再决定。一次改多张卡片请改用 batch_update_cards。非 PRO 每 30 分钟限 50 次。',
     inputSchema: updateCardInput,
     annotations: WRITE,
   }, async (args) => {
@@ -161,7 +161,7 @@ export async function registerTools({ server, client, config }: ToolDeps): Promi
 
   server.registerTool('sunpanel_v2_batch_update_cards', {
     title: '批量更新卡片',
-    description: '一次调用更新多张卡片，items 至少 1 项且数量不限；单项失败不影响其他项，返回 successCount/failCount/failItems。不要自动重试写请求。',
+    description: '一次调用更新多张卡片，items 至少 1 项且数量不限；单项失败不影响其他项，返回 successCount/failCount/failItems。一次修改多张卡片时优先用本工具，不要循环调用 update_card 以免耗尽更新额度。写请求不是幂等的，失败或 429 时不要盲目自动重试，先查状态再决定。',
     inputSchema: batchUpdateCardsInput,
     annotations: WRITE,
   }, async (args) => {
@@ -178,7 +178,7 @@ export async function registerTools({ server, client, config }: ToolDeps): Promi
 
   server.registerTool('sunpanel_v2_resolve_site_info', {
     title: '解析地址信息',
-    description: '请求目标站点并解析标题、描述与 favicon 候选。会访问外部网络（openWorldHint）。非 PRO 每 30 分钟限 20 次。',
+    description: '请求目标站点并解析标题、描述与 favicon 候选。建卡时若用户只给了网址、没给标题/描述，应先用本工具解析后填充，不要自己编造；同一 URL 只解析一次并复用结果。会访问外部网络（openWorldHint）。非 PRO 每 30 分钟限 20 次。',
     inputSchema: resolveSiteInfoSchema,
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   }, async (args) => {
@@ -251,7 +251,7 @@ export async function registerTools({ server, client, config }: ToolDeps): Promi
 
   server.registerTool('sunpanel_v2_create_group', {
     title: '创建分组',
-    description: '创建分组，title 必填，禁止传 id。',
+    description: '创建分组，title 必填，禁止传 id。onlyName 非必填：用户没要求就留空、不要编造；用户明确要求填某个 onlyName 时，先用 get_group 查重、确认不存在再建。写操作失败或 429 时不要盲目重试。',
     inputSchema: createGroupInput,
     annotations: WRITE,
   }, async (args) => {

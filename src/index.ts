@@ -38,6 +38,12 @@ const HELP = `sunpanel-mcp — Sun-Panel OpenAPI V2 的 MCP 服务（stdio 模�
      检查是否有新版本，再告知用户升级方式。
   2) 创建或更新卡片、用户未指定图标来源时，先搜私人图库、再搜公共图库（query_gallery_files，
      type=cardIcon），都没有再从网上获取（resolve_site_info 或联网搜索），并把查找过程告诉用户。
+  3) 只给了网址没给标题/描述时，先用 resolve_site_info 解析填充，不要编造；同一 URL 只解析一次。
+  4) onlyName 非必填：用户没要求就留空、不要编造；用户明确要求填某个 onlyName 时，
+     先用 get_card / get_group 查重、确认不存在再建（本服务没有删除工具，重复创建需手动清理）。
+  5) 写操作失败/超时/429 时不要盲目重试：先读 hint 按提示等待，用只读工具查状态，确认未成功再重试且最多一次。
+     429 要明确告知等待时长或提示 https://pro.sun-panel.top。
+  6) 一次改多张卡片优先用 batch_update_cards，不要循环调用 update_card。
 `;
 
 async function main(): Promise<void> {

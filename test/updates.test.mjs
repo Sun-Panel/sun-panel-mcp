@@ -155,6 +155,55 @@ test('create/update_card 与 query_gallery_files 工具描述包含图标来源�
   }
 });
 
+test('MCP instructions 包含“建卡与写入”四条规则', async () => {
+  const { connectClient } = await import('./helpers.mjs');
+  const c = await connectClient({ baseUrl: 'http://127.0.0.1:1' });
+  try {
+    const instructions = c.client.getInstructions();
+    assert.ok(instructions, 'instructions 不应为空');
+    assert.match(instructions, /建卡与写入规则/);
+    // 9. URL 先解析再建卡
+    assert.match(instructions, /resolve_site_info 解析该 URL/);
+    assert.match(instructions, /不要自己编造/);
+    assert.match(instructions, /同一个 URL 只解析一次/);
+    // 10. onlyName 按需填写、按需查重
+    assert.match(instructions, /onlyName 不是必填字段/);
+    assert.match(instructions, /用户没有明确要求填写时，直接留空/);
+    assert.match(instructions, /只有当用户明确要求填写/);
+    assert.match(instructions, /按该 onlyName 查询是否已存在/);
+    // 11. 写操作不盲目重试
+    assert.match(instructions, /不要盲目自动重试/);
+    assert.match(instructions, /不是幂等的/);
+    assert.match(instructions, /最多重试一次/);
+    assert.match(instructions, /pro\.sun-panel\.top/);
+    // 12. 多张改动优先 batch
+    assert.match(instructions, /batch_update_cards 批量更新/);
+    assert.match(instructions, /不要循环调用 sunpanel_v2_update_card/);
+  } finally {
+    await c.close();
+  }
+});
+
+test('建卡相关工具描述包含按需查重 / 先解析 / 不重试 / 优先批量指引', async () => {
+  const { connectClient } = await import('./helpers.mjs');
+  const c = await connectClient({ baseUrl: 'http://127.0.0.1:1' });
+  try {
+    const { tools } = await c.client.listTools();
+    const byName = Object.fromEntries(tools.map((t) => [t.name, t]));
+    assert.match(byName['sunpanel_v2_create_card'].description, /onlyName 非必填/);
+    assert.match(byName['sunpanel_v2_create_card'].description, /用户没要求就留空/);
+    assert.match(byName['sunpanel_v2_create_card'].description, /先用 get_card 查重/);
+    assert.match(byName['sunpanel_v2_create_card'].description, /先用 resolve_site_info 解析填充/);
+    assert.match(byName['sunpanel_v2_create_card'].description, /不要盲目重试/);
+    assert.match(byName['sunpanel_v2_create_group'].description, /onlyName 非必填/);
+    assert.match(byName['sunpanel_v2_create_group'].description, /先用 get_group 查重/);
+    assert.match(byName['sunpanel_v2_batch_update_cards'].description, /不要循环调用 update_card/);
+    assert.match(byName['sunpanel_v2_resolve_site_info'].description, /先用本工具解析后填充/);
+  } finally {
+    await c.close();
+  }
+});
+
 test('SERVER_VERSION 与 package.json 版本保持一致', async () => {
   const here = path.dirname(fileURLToPath(import.meta.url));
   const pkg = JSON.parse(await fs.readFile(path.join(here, '..', 'package.json'), 'utf8'));

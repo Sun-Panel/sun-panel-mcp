@@ -114,6 +114,15 @@ cardSize 填 2x2、openMethod 填 currentTab，创建后把返回的卡片 id �
 不要指定图标，按你的图标来源规则自己找，并把每一步的查找过程告诉我。
 ```
 
+## 建卡与写入规则（AI 会自动遵守）
+
+这些规则已注入 MCP instructions，AI 在写操作时会主动执行，你无需每次重复交代：
+
+1. **只给网址时先解析**：你说"加个 github 卡片"但没给标题/描述，AI 会先用 `resolve_site_info` 解析真实标题和描述来填充，不会自己编；同一个网址只解析一次。
+2. **onlyName 默认留空**：`onlyName` 不是必填的。你没特别要求时，AI 会让它留空、不会硬造一个；只有你明确要求填某个 `onlyName`，AI 才会先按它查重、确认没重复再建（因为本服务没有删除工具，建重复了只能你去网页手动删）。
+3. **失败不盲目重试**：写操作超时或遇到 429 限流，AI 不会直接重发（可能第一次已经成功了）；会先按提示等待、查一下当前状态，确认没成功才重试，且最多一次。429 时会明确告诉你还要等多久，或提示去 https://pro.sun-panel.top 提升额度。
+4. **多张改动用批量**：一次改多张卡片，AI 会用 `batch_update_cards`，不会一张张循环改，以免耗尽限流额度。
+
 ## 常用调用示例
 
 | 想做什么 | 工具 | 关键参数 |
@@ -125,7 +134,7 @@ cardSize 填 2x2、openMethod 填 currentTab，创建后把返回的卡片 id �
 | 查图库 | `sunpanel_v2_query_gallery_files` | `scope` + `keyword` 必填；`type` 取 `all/wallpaper/cardIcon` |
 | 列分组 | `sunpanel_v2_list_groups` | 无 |
 | 查卡片 | `sunpanel_v2_get_card` | `id` 或 `onlyName`，二选一 |
-| 建卡片 | `sunpanel_v2_create_card` | `url` 必填，不能传 `id`；`cardSize` 取 `1x1/1x2/2x2`，`openMethod` 取 `currentTab/newTab/modal` |
+| 建卡片 | `sunpanel_v2_create_card` | `url` 必填，不能传 `id`；`onlyName` 非必填、用户要求时才填并先查重；`cardSize` 取 `1x1/1x2/2x2`，`openMethod` 取 `currentTab/newTab/modal` |
 | 改卡片 | `sunpanel_v2_update_card` | 用 `id`/`onlyName` 定位，不能改 `onlyName` |
 | 批量改 | `sunpanel_v2_batch_update_cards` | `items` 数组 |
 | 加搜索引擎 | `sunpanel_v2_add_search_engine` | `iconSrc`/`title`/`url` 必填；`isDefault` 只能 false |
