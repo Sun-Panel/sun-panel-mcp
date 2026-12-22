@@ -4,8 +4,9 @@
 
 ## 当前状态（重要）
 
-- 代码已写完，`npm test` 29/29 通过，双 Git 远端（GitHub + Gitee）已推送。
+- 代码已写完，`npm test` 38/38 通过。
 - **已发布到 npm**：`@sun-panel/sun-panel-mcp@1.0.0`，推荐用 `npx -y @sun-panel/sun-panel-mcp` 接入。
+- 本地代码已同步卡片 `sort` 字段及「按尺寸默认标题显示」规则（版本 `1.0.3`），**尚未发布到 npm**；要用新功能请本地构建，或等发布后再用 `npx -y @sun-panel/sun-panel-mcp@latest` 升级。
 - 服务只支持 **stdio**：由 AI 客户端（WorkBuddy / Claude Desktop / Cursor 等）启动并通过标准输入输出通信，**不是**你自己用浏览器或 curl 访问的 HTTP 服务。
 
 ## 三种分发方式怎么选
@@ -122,6 +123,8 @@ cardSize 填 2x2、openMethod 填 currentTab，创建后把返回的卡片 id �
 2. **onlyName 默认留空**：`onlyName` 不是必填的。你没特别要求时，AI 会让它留空、不会硬造一个；只有你明确要求填某个 `onlyName`，AI 才会先按它查重、确认没重复再建（因为本服务没有删除工具，建重复了只能你去网页手动删）。
 3. **失败不盲目重试**：写操作超时或遇到 429 限流，AI 不会直接重发（可能第一次已经成功了）；会先按提示等待、查一下当前状态，确认没成功才重试，且最多一次。429 时会明确告诉你还要等多久，或提示去 https://pro.sun-panel.top 提升额度。
 4. **多张改动用批量**：一次改多张卡片，AI 会用 `batch_update_cards`，不会一张张循环改，以免耗尽限流额度。
+5. **排序按需设置**：卡片的 `sort` 是整数，数值越小越靠前。你没要求调整顺序时 AI 不会传；创建时不传排到末尾，更新时不传保持原值。
+6. **标题显示按尺寸默认**：你没明确说要不要显示标题时，1x2 卡片默认不显示标题、1x1 卡片默认显示标题；你明确指定的以你为准，2x2 不套用这个默认。
 
 ## 回复语言
 
@@ -138,9 +141,9 @@ AI 会用**你提问所用的语言**回复你。工具里的提示（429 等待
 | 查图库 | `sunpanel_v2_query_gallery_files` | `scope` + `keyword` 必填；`type` 取 `all/wallpaper/cardIcon` |
 | 列分组 | `sunpanel_v2_list_groups` | 无 |
 | 查卡片 | `sunpanel_v2_get_card` | `id` 或 `onlyName`，二选一 |
-| 建卡片 | `sunpanel_v2_create_card` | `url` 必填，不能传 `id`；`onlyName` 非必填、用户要求时才填并先查重；`cardSize` 取 `1x1/1x2/2x2`，`openMethod` 取 `currentTab/newTab/modal` |
-| 改卡片 | `sunpanel_v2_update_card` | 用 `id`/`onlyName` 定位，不能改 `onlyName` |
-| 批量改 | `sunpanel_v2_batch_update_cards` | `items` 数组 |
+| 建卡片 | `sunpanel_v2_create_card` | `url` 必填，不能传 `id`；`onlyName` 非必填、用户要求时才填并先查重；`cardSize` 取 `1x1/1x2/2x2`，`openMethod` 取 `currentTab/newTab/modal`；`sort` 为整数排序值，要求排序时才传；标题显示未指定时 1x2 隐藏、1x1 显示 |
+| 改卡片 | `sunpanel_v2_update_card` | 用 `id`/`onlyName` 定位，不能改 `onlyName`；`sort` 不传保持原值 |
+| 批量改 | `sunpanel_v2_batch_update_cards` | `items` 数组；单项可传 `sort` |
 | 加搜索引擎 | `sunpanel_v2_add_search_engine` | `iconSrc`/`title`/`url` 必填；`isDefault` 只能 false |
 | 上传图片 | `sunpanel_v2_upload_gallery_file` | `filePath` 必须是本机路径；`type` 取 `unknown/wallpaper/cardIcon` |
 | 导出备份 | `sunpanel_v2_export_backup` | 需开启管理员工具，返回临时文件路径 |

@@ -1,6 +1,6 @@
 export const SERVER_NAME = 'sunpanel-mcp';
 /** 与 package.json 的 version 保持一致；测试会校验两者相等。 */
-export const SERVER_VERSION = '1.0.1';
+export const SERVER_VERSION = '1.0.3';
 
 export const NPM_PACKAGE = '@sun-panel/sun-panel-mcp';
 export const REPOSITORY_URL = 'https://github.com/Sun-Panel/sun-panel-mcp';
@@ -52,9 +52,14 @@ export const SERVER_INSTRUCTIONS = `你是 Sun-Panel OpenAPI V2 的 MCP 工具�
     确认确实没成功后再重试，且最多重试一次。
 12. 需要一次修改多张卡片时，优先用 sunpanel_v2_batch_update_cards 批量更新，不要循环调用 sunpanel_v2_update_card
     （批量接口单项失败互不影响，返回 failItems；循环单改会更快耗尽非 PRO 每 30 分钟 50 次的更新额度）。
+13. 卡片的 sort 是整数排序值，数值越小越靠前。用户没有明确要求调整排序时不要传 sort：
+    创建卡片不传会排到末尾，更新卡片（含批量更新）不传会保持原值；不要擅自估算或编造排序值。
+14. 卡片标题显示默认按尺寸走：用户没有明确要求时，1x2 卡片不显示标题（showTitle=false），
+    1x1 卡片显示标题（showTitle=true）；用户显式指定 showTitle 时以用户为准，2x2 不套用该默认。
+    本服务在新建卡片、以及本次更新明确改了 cardSize 时会自动补这个默认值，你不需要自行猜测填写。
 
 回复语言规则（面向最终用户时）：
-13. 始终使用用户提问所用的语言回复用户（中文提问用中文、英文或其他语言提问用对应语言）。
+15. 始终使用用户提问所用的语言回复用户（中文提问用中文、英文或其他语言提问用对应语言）。
     本服务的部分提示（如 429 等待时长、403 PRO 提示、工具 hint）是中文写的，向用户转述时请按用户语言翻译表述；
     翻译时准确保留等待时长、充值链接 https://pro.sun-panel.top、字段名与数值等事实，
     不要改写数值、不要遗漏链接，也不要因为原文是中文就直接把中文原文贴给用户。`;

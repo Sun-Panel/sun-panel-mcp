@@ -49,6 +49,8 @@ const cardWritableFields = {
   customUrls: z.array(customUrlSchema).optional(),
   remarks: z.string().optional(),
   itemCardGroupId: positiveId.optional(),
+  sort: z.number().int().optional()
+    .describe('卡片排序值，数值越小越靠前；创建时不传默认排到末尾，更新时不传保持原值'),
 };
 
 const hasExactlyOneLocator = (value: { id?: unknown; onlyName?: unknown }) =>
@@ -208,5 +210,19 @@ export function normalizeCardPayload<T extends Record<string, unknown>>(payload:
     if (icon.type === undefined) icon.type = 'imageUrl';
     result.icon = icon;
   }
+  return result as T;
+}
+
+/**
+ * 用户未明确指定 showTitle 时按卡片尺寸补默认值：
+ * 1x2 默认不显示标题，1x1 默认显示标题；创建时没传 cardSize 按 1x1 处理。
+ * 2x2 不干预；更新时只有本次显式改了 cardSize 才补默认值，避免覆盖用户原有设置。
+ */
+export function applyCardTitleDefault<T extends Record<string, unknown>>(payload: T, isCreate = false): T {
+  const result = { ...payload } as Record<string, unknown>;
+  if (result.showTitle !== undefined) return result as T;
+  const size = result.cardSize ?? (isCreate ? '1x1' : undefined);
+  if (size === '1x2') result.showTitle = false;
+  else if (size === '1x1') result.showTitle = true;
   return result as T;
 }

@@ -6,7 +6,7 @@ import type { Config } from './config.js';
 import { SunPanelClient } from './client.js';
 import { LocalValidationError, toProblem } from './errors.js';
 import {
-  addSearchEngineSchema, backupSchema, batchUpdateCardsInput, batchUpdateCardsSchema,
+  addSearchEngineSchema, applyCardTitleDefault, backupSchema, batchUpdateCardsInput, batchUpdateCardsSchema,
   checkUpdatesSchema, createCardInput, createCardSchema, createGroupInput, createGroupSchema,
   currentUserSchema, getCardInput, getCardSchema, getGroupCardsSchema, getGroupInput, getGroupSchema,
   listGroupsSchema, normalizeCardPayload, proAuthSchema, queryGalleryFilesSchema,
@@ -129,7 +129,7 @@ export async function registerTools({ server, client, config }: ToolDeps): Promi
 
   server.registerTool('sunpanel_v2_create_card', {
     title: '创建卡片',
-    description: '创建图标卡片，url 必填，禁止传 id。cardSize 取 1x1/1x2/2x2，openMethod 取 currentTab/newTab/modal，icon.type 取 text/imageUrl/onlineIcon。用户未指定图标来源时，先用 query_gallery_files 搜私人图库、再搜公共图库（type=cardIcon），都没有再从网上获取，并把查找过程告诉用户。onlyName 非必填：用户没要求就留空、不要编造；用户明确要求填某个 onlyName 时，先用 get_card 查重、确认不存在再建。给了网址却没给标题/描述时，先用 resolve_site_info 解析填充。写操作失败或 429 时不要盲目重试（先查状态再决定）。非 PRO 每 30 分钟限 50 次。',
+    description: '创建图标卡片，url 必填，禁止传 id。cardSize 取 1x1/1x2/2x2，openMethod 取 currentTab/newTab/modal，icon.type 取 text/imageUrl/onlineIcon。用户未明确要求标题显示时，1x2 默认不显示标题、1x1 默认显示标题，服务会自动补 showTitle；用户显式指定的 showTitle 优先。sort 为整数排序值，数值越小越靠前；用户没要求排序时不要传，创建时不传默认排到末尾。用户未指定图标来源时，先用 query_gallery_files 搜私人图库、再搜公共图库（type=cardIcon），都没有再从网上获取，并把查找过程告诉用户。onlyName 非必填：用户没要求就留空、不要编造；用户明确要求填某个 onlyName 时，先用 get_card 查重、确认不存在再建。给了网址却没给标题/描述时，先用 resolve_site_info 解析填充。写操作失败或 429 时不要盲目重试（先查状态再决定）。非 PRO 每 30 分钟限 50 次。',
     inputSchema: createCardInput,
     annotations: WRITE,
   }, async (args) => {
@@ -137,7 +137,7 @@ export async function registerTools({ server, client, config }: ToolDeps): Promi
       const input = parseArgs(createCardSchema, args);
       const { requestId, ...payload } = input;
       const res = await client.request({
-        method: 'POST', path: '/itemCards', json: normalizeCardPayload(payload), requestId,
+        method: 'POST', path: '/itemCards', json: applyCardTitleDefault(normalizeCardPayload(payload), true), requestId,
       });
       return success(res.data, res.requestId);
     } catch (error) { return failure(error); }
@@ -145,7 +145,7 @@ export async function registerTools({ server, client, config }: ToolDeps): Promi
 
   server.registerTool('sunpanel_v2_update_card', {
     title: '更新卡片',
-    description: '更新卡片，使用 id 或 onlyName 定位（二者必须且只能提供其一），onlyName 仅用于定位不可修改。若更新图标且用户未指定来源，先搜私人图库、再搜公共图库（query_gallery_files，type=cardIcon），都没有再从网上获取，并说明查找过程。写操作失败或 429 时不要盲目重试，先查状态再决定。一次改多张卡片请改用 batch_update_cards。非 PRO 每 30 分钟限 50 次。',
+    description: '更新卡片，使用 id 或 onlyName 定位（二者必须且只能提供其一），onlyName 仅用于定位不可修改。本次改了 cardSize 且用户没指定 showTitle 时，1x2 默认隐藏标题、1x1 默认显示标题（服务自动补）；没改 cardSize 则不碰原有标题显示设置。sort 为整数排序值，数值越小越靠前；只有用户明确要求调整顺序时才传，不传则保持原值，不要擅自估算。若更新图标且用户未指定来源，先搜私人图库、再搜公共图库（query_gallery_files，type=cardIcon），都没有再从网上获取，并说明查找过程。写操作失败或 429 时不要盲目重试，先查状态再决定。一次改多张卡片请改用 batch_update_cards。非 PRO 每 30 分钟限 50 次。',
     inputSchema: updateCardInput,
     annotations: WRITE,
   }, async (args) => {
@@ -153,7 +153,7 @@ export async function registerTools({ server, client, config }: ToolDeps): Promi
       const input = parseArgs(updateCardSchema, args);
       const { requestId, ...payload } = input;
       const res = await client.request({
-        method: 'POST', path: '/itemCards:update', json: normalizeCardPayload(payload), requestId,
+        method: 'POST', path: '/itemCards:update', json: applyCardTitleDefault(normalizeCardPayload(payload)), requestId,
       });
       return success(res.data, res.requestId);
     } catch (error) { return failure(error); }
@@ -161,7 +161,7 @@ export async function registerTools({ server, client, config }: ToolDeps): Promi
 
   server.registerTool('sunpanel_v2_batch_update_cards', {
     title: '批量更新卡片',
-    description: '一次调用更新多张卡片，items 至少 1 项且数量不限；单项失败不影响其他项，返回 successCount/failCount/failItems。一次修改多张卡片时优先用本工具，不要循环调用 update_card 以免耗尽更新额度。写请求不是幂等的，失败或 429 时不要盲目自动重试，先查状态再决定。',
+    description: '一次调用更新多张卡片，items 至少 1 项且数量不限；单项失败不影响其他项，返回 successCount/failCount/failItems。单项改了 cardSize 且没指定 showTitle 时，按尺寸补默认（1x2 隐藏、1x1 显示）；没改 cardSize 则不碰原标题设置。单项可传整数 sort 调整排序（数值越小越靠前，不传保持原值），用户没要求排序时不要传。一次修改多张卡片时优先用本工具，不要循环调用 update_card 以免耗尽更新额度。写请求不是幂等的，失败或 429 时不要盲目自动重试，先查状态再决定。',
     inputSchema: batchUpdateCardsInput,
     annotations: WRITE,
   }, async (args) => {
@@ -170,7 +170,7 @@ export async function registerTools({ server, client, config }: ToolDeps): Promi
       const { requestId, items } = input;
       const res = await client.request({
         method: 'POST', path: '/itemCards:batchUpdate', requestId,
-        json: { items: items.map((item) => normalizeCardPayload(item as Record<string, unknown>)) },
+        json: { items: items.map((item) => applyCardTitleDefault(normalizeCardPayload(item as Record<string, unknown>))) },
       });
       return success(res.data, res.requestId);
     } catch (error) { return failure(error); }

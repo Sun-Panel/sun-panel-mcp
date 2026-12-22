@@ -92,7 +92,7 @@ npx -y @sun-panel/sun-panel-mcp --help
 MCP 服务端**无法监听用户对话**，所以「用户提到当前未实现的功能 → 检查新版本」这条规则由 AI 客户端执行。本服务在 `initialize` 阶段通过标准 `instructions` 字段把规则注入客户端上下文：
 
 - 当用户请求的功能不在工具列表中、或返回未知接口 / `404 NOT_FOUND` 时，AI 会先调用 `sunpanel_v2_check_updates`；
-- 该工具同时查 GitHub Releases 和 npm registry，取两者中的最高版本，与当前版本（`1.0.1`）比较；
+- 该工具同时查 GitHub Releases 和 npm registry，取两者中的最高版本，与当前版本（`1.0.3`）比较；
 - 结果包含 `currentVersion`、`latestVersion`、`updateAvailable`、`sources`、`hint`、`upgradeUrl` 等字段，网络失败时优雅降级并给出手动检查地址；
 - `hint` 会给出明确的升级命令（`npx -y @sun-panel/sun-panel-mcp@latest`）和发布说明地址。
 
@@ -118,6 +118,8 @@ MCP 服务端**无法监听用户对话**，所以「用户提到当前未实现
 2. **onlyName 按需填写、按需查重**：`onlyName` **不是必填**。用户没明确要求时直接留空、不要主动编造；只有用户明确要求填某个 `onlyName` 时，才先用 `get_card` / `get_group` 按该名称查重，已存在则先告知用户并确认，不直接再建一个（本服务没有删除卡片/分组的工具，重复创建只能去网页端手动清理）。
 3. **写操作失败不要盲目重试**：写请求不是幂等的，超时或 429 时第一次可能已成功、只是响应丢失。正确做法：先读 `hint` 按提示等待（429 时明确告知等待时长，或提示前往 `https://pro.sun-panel.top` 提升额度），再用只读工具查状态，确认未成功才重试，且最多重试一次。
 4. **多张改动优先批量**：一次改多张卡片用 `batch_update_cards`，不要循环调用 `update_card`，以免快速耗尽非 PRO 每 30 分钟 50 次的更新额度。
+5. **排序按需设置**：卡片的 `sort` 是整数排序值，数值越小越靠前。用户没明确要求调整顺序时不要传；创建时不传默认排到末尾，更新（含批量更新）不传保持原值，不要擅自估算或编造排序值。
+6. **标题显示按尺寸默认**：用户没明确要求时，1x2 卡片不显示标题（`showTitle=false`），1x1 卡片显示标题（`showTitle=true`）；用户显式指定 `showTitle` 时以用户为准，2x2 不套用该默认。服务在新建卡片、以及本次更新明确改了 `cardSize` 时会自动补默认值，AI 无需自行猜测填写。
 
 这些规则同样写在相关工具描述和 `--help` 里，兼容不读取 `instructions` 的客户端。
 
@@ -145,6 +147,8 @@ MCP 服务端**无法监听用户对话**，所以「用户提到当前未实现
 
 - 定位：`id` 必须是正整数；`id` 与 `onlyName` 必须且只能提供其中一个；分组查询两者都不传时返回列表。
 - 卡片：`url` 创建时必填；`cardSize` ∈ `1x1,1x2,2x2`；`openMethod` ∈ `currentTab,newTab,modal`；`icon.type` ∈ `text,imageUrl,onlineIcon`（不传按 `imageUrl`，`onlineIcon` 的名称放在 `text`）；`title` ≤ 50 字符；`description` ≤ 1000 字符；`onlyName` ≤ 200 字符。旧版数字枚举已废弃。
+- 卡片排序：`sort` 必须是整数，数值越小越靠前；创建时不传默认排到末尾，更新（含批量更新）不传保持原值。
+- 标题显示默认：用户未指定 `showTitle` 时，1x2 默认 `false`、1x1 默认 `true`（创建时未传 `cardSize` 按 1x1 处理），2x2 不套用；更新时仅在本次显式改了 `cardSize` 才补默认值，显式传入的 `showTitle` 始终优先。
 - 分组：`title` 创建时必填且 ≤ 50 字符；`description` ≤ 1000 字符；`onlyName` ≤ 50 字符；`hidden` 与 `publicVisitHide` 独立。
 - 图库查询：`scope` 必填（`private`/`public`），`keyword` 必填且 ≤ 100 字符；`type` ∈ `all,wallpaper,cardIcon`；`page` ∈ 1–1000000；`pageSize` ∈ 1–100。
 - 搜索引擎：`iconSrc`、`title`、`url` 必填；`iconSrc` 不接受 `data:` base64；`title` ≤ 50 字符；`url` 为绝对 http/https 且 ≤ 2048 字符；`key` ≤ 100 字符；`sort` 为非负整数；`isDefault` 只允许 `false`。
@@ -159,11 +163,11 @@ MCP 服务端**无法监听用户对话**，所以「用户提到当前未实现
 ```bash
 npm install
 npm run build      # tsc -> dist/
-npm test           # 构建 + node:test（mock HTTP server，29 个用例）
+npm test           # 构建 + node:test（mock HTTP server，38 个用例）
 npm start          # 以 stdio 模式运行 dist/index.js
 ```
 
-测试覆盖：17 个接口的路径与方法映射、19/17 个工具注册（管理员开关）、`id`/`onlyName` 互斥、创建拒绝 `id`、Problem Details 映射、429 `retryAfter` 与中文提示、403 PRO 提示、字符串枚举（卡片/图库/上传）、新接口参数校验、上传白名单与大小限制、multipart 字段名、备份路径返回、TTL 清理、token 不泄漏、`iconUrl` 兼容写法、布尔字段严格校验、版本比较与 check_updates 三分支、MCP instructions 注入。
+测试覆盖：17 个接口的路径与方法映射、19/17 个工具注册（管理员开关）、`id`/`onlyName` 互斥、创建拒绝 `id`、Problem Details 映射、429 `retryAfter` 与中文提示、403 PRO 提示、字符串枚举（卡片/图库/上传）、新接口参数校验、上传白名单与大小限制、multipart 字段名、备份路径返回、TTL 清理、token 不泄漏、`iconUrl` 兼容写法、布尔字段严格校验、卡片 `sort` 整数校验与透传、按卡片尺寸补 `showTitle` 默认值、版本比较与 check_updates 三分支、MCP instructions 注入。
 
 ## 明确不做
 

@@ -52,8 +52,8 @@ test('checkForUpdates：GitHub 与 npm 都有新版本时取最高版本', async
 
 test('check_updates：工具调用返回最新版本且 readOnly/openWorld 注解正确', async () => {
   stubFetch((url) => {
-    if (url.includes('api.github.com')) return Promise.resolve(jsonResponse(200, { tag_name: 'v1.0.2' }));
-    if (url.includes('registry.npmjs.org')) return Promise.resolve(jsonResponse(200, { version: '1.0.2' }));
+    if (url.includes('api.github.com')) return Promise.resolve(jsonResponse(200, { tag_name: 'v1.0.4' }));
+    if (url.includes('registry.npmjs.org')) return Promise.resolve(jsonResponse(200, { version: '1.0.4' }));
     throw new Error('unexpected url ' + url);
   });
   const { connectClient } = await import('./helpers.mjs');
@@ -69,7 +69,7 @@ test('check_updates：工具调用返回最新版本且 readOnly/openWorld 注�
     assert.equal(result.isError, undefined, JSON.stringify(result));
     const payload = JSON.parse(result.content[0].text);
     assert.equal(payload.data.updateAvailable, true);
-    assert.equal(payload.data.latestVersion, '1.0.2');
+    assert.equal(payload.data.latestVersion, '1.0.4');
     assert.equal(payload.requestId, 'upd-1');
   } finally {
     await c.close();
@@ -78,8 +78,8 @@ test('check_updates：工具调用返回最新版本且 readOnly/openWorld 注�
 
 test('check_updates：已是最新版本时提示无需升级', async () => {
   stubFetch((url) => {
-    if (url.includes('api.github.com')) return Promise.resolve(jsonResponse(200, { tag_name: 'v1.0.1' }));
-    if (url.includes('registry.npmjs.org')) return Promise.resolve(jsonResponse(200, { version: '1.0.1' }));
+    if (url.includes('api.github.com')) return Promise.resolve(jsonResponse(200, { tag_name: 'v1.0.3' }));
+    if (url.includes('registry.npmjs.org')) return Promise.resolve(jsonResponse(200, { version: '1.0.3' }));
     throw new Error('unexpected url ' + url);
   });
   const { loadConfig } = await import('../dist/config.js');
@@ -155,7 +155,7 @@ test('create/update_card 与 query_gallery_files 工具描述包含图标来源�
   }
 });
 
-test('MCP instructions 包含“建卡与写入”四条规则', async () => {
+test('MCP instructions 包含“建卡与写入”六条规则', async () => {
   const { connectClient } = await import('./helpers.mjs');
   const c = await connectClient({ baseUrl: 'http://127.0.0.1:1' });
   try {
@@ -218,6 +218,46 @@ test('建卡相关工具描述包含按需查重 / 先解析 / 不重试 / 优�
     assert.match(byName['sunpanel_v2_create_group'].description, /先用 get_group 查重/);
     assert.match(byName['sunpanel_v2_batch_update_cards'].description, /不要循环调用 update_card/);
     assert.match(byName['sunpanel_v2_resolve_site_info'].description, /先用本工具解析后填充/);
+  } finally {
+    await c.close();
+  }
+});
+
+test('建卡工具 inputSchema 暴露 sort，MCP instructions 说明排序规则', async () => {
+  const { connectClient } = await import('./helpers.mjs');
+  const c = await connectClient({ baseUrl: 'http://127.0.0.1:1' });
+  try {
+    const { tools } = await c.client.listTools();
+    const byName = Object.fromEntries(tools.map((t) => [t.name, t]));
+    const createSort = byName['sunpanel_v2_create_card'].inputSchema.properties.sort;
+    const updateSort = byName['sunpanel_v2_update_card'].inputSchema.properties.sort;
+    const batchSort = byName['sunpanel_v2_batch_update_cards'].inputSchema.properties.items.items.properties.sort;
+    for (const field of [createSort, updateSort, batchSort]) {
+      assert.ok(field, 'sort 必须出现在 inputSchema 中');
+      assert.match(field.description, /数值越小越靠前/);
+    }
+    const instructions = c.client.getInstructions();
+    assert.match(instructions, /卡片的 sort 是整数排序值/);
+    assert.match(instructions, /创建卡片不传会排到末尾/);
+    assert.match(instructions, /更新卡片（含批量更新）不传会保持原值/);
+  } finally {
+    await c.close();
+  }
+});
+
+test('MCP instructions 与工具描述包含标题显示默认规则', async () => {
+  const { connectClient } = await import('./helpers.mjs');
+  const c = await connectClient({ baseUrl: 'http://127.0.0.1:1' });
+  try {
+    const instructions = c.client.getInstructions();
+    assert.match(instructions, /1x2 卡片不显示标题/);
+    assert.match(instructions, /1x1 卡片显示标题/);
+    assert.match(instructions, /显式指定 showTitle 时以用户为准/);
+    const { tools } = await c.client.listTools();
+    const byName = Object.fromEntries(tools.map((t) => [t.name, t]));
+    assert.match(byName['sunpanel_v2_create_card'].description, /1x2 默认不显示标题、1x1 默认显示标题/);
+    assert.match(byName['sunpanel_v2_update_card'].description, /1x2 默认隐藏标题、1x1 默认显示标题/);
+    assert.match(byName['sunpanel_v2_batch_update_cards'].description, /1x2 隐藏、1x1 显示/);
   } finally {
     await c.close();
   }

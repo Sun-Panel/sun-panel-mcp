@@ -357,6 +357,71 @@ test('布尔字段必须是 JSON 布尔值，不接受 0/1/字符串', async () 
   }
 });
 
+test('卡片 sort 整数透传：创建、更新、批量更新原样发送，非整数被拒绝', async () => {
+  mock.requests.length = 0;
+  const created = await ctx.client.callTool({
+    name: 'sunpanel_v2_create_card', arguments: { url: 'https://example.com', sort: 3 },
+  });
+  assert.equal(created.isError, undefined, JSON.stringify(created));
+  assert.equal(JSON.parse(mock.requests[0].text).sort, 3);
+
+  mock.requests.length = 0;
+  const updated = await ctx.client.callTool({
+    name: 'sunpanel_v2_update_card', arguments: { id: 123, sort: 0 },
+  });
+  assert.equal(updated.isError, undefined, JSON.stringify(updated));
+  assert.equal(JSON.parse(mock.requests[0].text).sort, 0);
+
+  mock.requests.length = 0;
+  const batch = await ctx.client.callTool({
+    name: 'sunpanel_v2_batch_update_cards',
+    arguments: { items: [{ id: 123, sort: -2 }, { id: 124, title: 'B' }] },
+  });
+  assert.equal(batch.isError, undefined, JSON.stringify(batch));
+  const items = JSON.parse(mock.requests[0].text).items;
+  assert.equal(items[0].sort, -2);
+  assert.equal(items[1].sort, undefined);
+
+  for (const value of [1.5, '3', true]) {
+    const bad = await ctx.client.callTool({
+      name: 'sunpanel_v2_create_card', arguments: { url: 'https://example.com', sort: value },
+    });
+    assert.equal(bad.isError, true, `sort=${JSON.stringify(value)}`);
+  }
+});
+
+test('标题显示默认按卡片尺寸生效，用户显式指定优先', async () => {
+  const created = async (args) => {
+    mock.requests.length = 0;
+    const result = await ctx.client.callTool({
+      name: 'sunpanel_v2_create_card', arguments: { url: 'https://example.com', ...args },
+    });
+    assert.equal(result.isError, undefined, JSON.stringify(result));
+    return JSON.parse(mock.requests[0].text);
+  };
+  assert.equal((await created({ cardSize: '1x2' })).showTitle, false);
+  assert.equal((await created({ cardSize: '1x1' })).showTitle, true);
+  assert.equal((await created({})).showTitle, true);
+  assert.equal((await created({ cardSize: '2x2' })).showTitle, undefined);
+  assert.equal((await created({ cardSize: '1x2', showTitle: true })).showTitle, true);
+
+  mock.requests.length = 0;
+  await ctx.client.callTool({ name: 'sunpanel_v2_update_card', arguments: { id: 123, cardSize: '1x2' } });
+  assert.equal(JSON.parse(mock.requests[0].text).showTitle, false);
+  mock.requests.length = 0;
+  await ctx.client.callTool({ name: 'sunpanel_v2_update_card', arguments: { id: 123, title: 'X' } });
+  assert.equal(JSON.parse(mock.requests[0].text).showTitle, undefined);
+
+  mock.requests.length = 0;
+  await ctx.client.callTool({
+    name: 'sunpanel_v2_batch_update_cards',
+    arguments: { items: [{ id: 123, cardSize: '1x1' }, { id: 124, title: 'B' }] },
+  });
+  const items = JSON.parse(mock.requests[0].text).items;
+  assert.equal(items[0].showTitle, true);
+  assert.equal(items[1].showTitle, undefined);
+});
+
 test('卡片字段改为字符串枚举，旧数字枚举被拒绝', async () => {
   mock.requests.length = 0;
   const ok = await ctx.client.callTool({
